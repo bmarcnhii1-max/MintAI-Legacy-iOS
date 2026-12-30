@@ -12,10 +12,10 @@
 	привязав его к собственному bundle id из control/Info.plist.
 	-->
 	<key>application-identifier</key>
-	<string>com.mintai.app</string>
+	<string>org.retrotalk.mintai.oauth</string>
 	<key>keychain-access-groups</key>
 	<array>
-		<string>com.mintai.app</string>
+		<string>org.retrotalk.mintai.oauth</string>
 	</array>
 </dict>
 </plist>

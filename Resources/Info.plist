@@ -5,21 +5,21 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>MintAI</string>
+	<string>MintAI OAuth</string>
 	<key>CFBundleExecutable</key>
-	<string>MintAI</string>
+	<string>MintAIOAuth</string>
 	<key>CFBundleIdentifier</key>
-	<string>com.lime.mintai</string>
+	<string>org.retrotalk.mintai.oauth</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>MintAI</string>
+	<string>MintAIOAuth</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
 	<string>1.2</string>
 	<key>CFBundleVersion</key>
-	<string>18</string>
+	<string>19</string>
 	<key>CFBundleSignature</key>
 	<string>????</string>
 	<key>CFBundleIconFiles</key>

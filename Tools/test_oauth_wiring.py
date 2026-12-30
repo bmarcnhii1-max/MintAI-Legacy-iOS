@@ -1,0 +1,25 @@
+#!/usr/bin/env python3
+"""Static wiring checks supplement (do not replace) iOS/real provider acceptance tests."""
+import pathlib,plistlib,unittest
+P=pathlib.Path(__file__).resolve().parents[1]
+def text(p):return (P/p).read_text()
+class Wiring(unittest.TestCase):
+    def test_new_provider_is_reachable_independently_of_api_key_fields(self):
+        reg=text('Classes/Providers/MAProviderRegistry.m')
+        self.assertIn('[[MAOpenAIProvider alloc] init]',reg);self.assertIn('[[MASIWCProvider alloc] init]',reg)
+        settings=text('Classes/Settings/MAProvidersSettingsViewController.m')
+        self.assertLess(settings.index('initWithPlan:'),settings.index('if (self.quickSelection'))
+        page=text('Classes/Settings/MASIWCSettings.m')
+        for needle in ['signIn:client','listModels:', 'Continue with ChatGPT','activeProvider=self.planProvider','signOut:']:self.assertIn(needle,page)
+    def test_isolated_installer(self):
+        with (P/'Resources/Info.plist').open('rb') as f:i=plistlib.load(f)
+        with (P/'entitlements.plist').open('rb') as f:e=plistlib.load(f)
+        b=i['CFBundleIdentifier'];self.assertNotEqual(b,'com.lime.mintai')
+        self.assertEqual(e['application-identifier'],b);self.assertEqual(e['keychain-access-groups'],[b]);self.assertIn('Package: '+b+'\n',text('control'));self.assertIn('APPLICATION_NAME = '+i['CFBundleExecutable']+'\n',text('Makefile'))
+    def test_oauth_and_inference_are_not_generic_bearer_api_keys(self):
+        a=text('Classes/Providers/MASIWC.m');p=text('Classes/Providers/MASIWCProvider.m');oid=text('Classes/Providers/MASIWCIdentity.m')
+        for s in ['dynamic_agent_client','code_challenge_method','S256','127.0.0.1:%u/auth/callback','openURL:url','MACheckIDToken', 'chatgpt.tokens.use.direct']:self.assertIn(s,a)
+        self.assertIn('SecKeyRawVerify',oid);self.assertIn('kSecAttrAccessibleWhenUnlockedThisDeviceOnly',oid)
+        self.assertNotIn('backend-api',p+a);self.assertNotIn('chat/completions',p);self.assertNotIn('UIWebView',a);self.assertNotIn('WKWebView',a)
+        for s in ['https://api.openai.com/v1/responses','@"stream":@YES','@"store":@NO','response.completed','response.incomplete','response.failed','https://api.openai.com/v1/models']:self.assertIn(s,p)
+if __name__=='__main__':unittest.main()

@@ -1,6 +1,9 @@
 #import "MAProvidersSettingsViewController.h"
 #import "MAProviderDetailViewController.h"
 #import "MAProviderRegistry.h"
+#import "MASIWCSettings.h"
+#import "MASIWCProvider.h"
+#import "MASIWC.h"
 #import "MAImageProviderRegistry.h"
 #import "MAProvider.h"
 #import "MAImageProvider.h"
@@ -98,7 +101,9 @@ static NSString *const kProviderCellIdentifier = @"ProviderCell";
 
 	cell.textLabel.text = provider.displayName;
 
-	if (provider.requiresAPIKey && provider.apiKey.length == 0) {
+	if ([provider isKindOfClass:[MASIWCProvider class]] && ![[MASIWC shared] canUsePlan]) {
+		cell.detailTextLabel.text = @"Continue with ChatGPT";
+	} else if (provider.requiresAPIKey && provider.apiKey.length == 0) {
 		cell.detailTextLabel.text = MALocalizedString(@"Ключ не задан");
 	} else if (!provider.requiresAPIKey && provider.baseURLString.length == 0) {
 		cell.detailTextLabel.text = MALocalizedString(@"URL не задан");
@@ -116,7 +121,11 @@ static NSString *const kProviderCellIdentifier = @"ProviderCell";
 	[tableView deselectRowAtIndexPath:indexPath animated:YES];
 
 	id<MAConfigurableProvider> provider = self.visibleItems[indexPath.row];
-	if (self.quickSelection && self.kind == MAProvidersKindChat &&
+	if ([provider isKindOfClass:[MASIWCProvider class]]) {
+        [self.navigationController pushViewController:[[MASIWCSettings alloc] initWithPlan:(MASIWCProvider *)provider] animated:YES];
+        return;
+    }
+    if (self.quickSelection && self.kind == MAProvidersKindChat &&
 	    (!provider.requiresAPIKey || provider.apiKey.length) && provider.baseURLString.length && provider.model.length) {
 		[MAProviderRegistry sharedRegistry].activeProvider = (id<MAProvider>)provider;
 		[self.navigationController popViewControllerAnimated:YES];

@@ -1,0 +1,48 @@
+#!/usr/bin/env python3
+"""Exercise the fork's compiled production callback listener, on real loopback sockets."""
+import ctypes as C, pathlib, socket, subprocess, tempfile, threading, time, unittest
+from urllib.parse import parse_qsl
+ROOT=pathlib.Path(__file__).resolve().parents[1]
+CB=C.CFUNCTYPE(C.c_int,C.c_char_p,C.c_void_p)
+class Listener(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp=tempfile.TemporaryDirectory()
+        lib=pathlib.Path(cls.tmp.name,'loopback.so')
+        subprocess.run(['cc','-O2','-Wall','-Wextra','-Werror','-shared','-fPIC',str(ROOT/'Classes/Providers/MALoopback.c'),'-o',str(lib)],check=True)
+        cls.lib=C.CDLL(str(lib));cls.lib.MAListenLocal.argtypes=[C.POINTER(C.c_uint16)]
+        cls.lib.MAWaitForCallback.argtypes=[C.c_int,C.c_uint16,C.c_double,CB,C.c_void_p]
+    @classmethod
+    def tearDownClass(cls):cls.tmp.cleanup()
+    def setUp(self):
+        port=C.c_uint16();fd=self.lib.MAListenLocal(C.byref(port));self.assertGreaterEqual(fd,0);self.listener=socket.socket(fileno=fd);self.port=port.value
+        self.assertEqual(('127.0.0.1',self.port),self.listener.getsockname());self.hits=[];self.result=[]
+    def run_listener(self,seconds=2):
+        def accept(query,_):
+            params=dict(parse_qsl(query.decode()))
+            self.hits.append(params)
+            return params.get('state')=='fixture' and bool(params.get('code') or params.get('error'))
+        self.cb=CB(accept)
+        self.worker=threading.Thread(target=lambda:self.result.append(self.lib.MAWaitForCallback(self.listener.fileno(),self.port,seconds,self.cb,None)))
+        self.worker.start()
+    def reply(self,target='/auth/callback?code=test&state=fixture',method='GET',host=None,extra=''):
+        data=f'{method} {target} HTTP/1.1\r\nHost: {host or "127.0.0.1:"+str(self.port)}\r\n{extra}\r\n'.encode()
+        with socket.create_connection(('127.0.0.1',self.port),2) as s:
+            for part in (data[:15],data[15:]):s.sendall(part)
+            return s.recv(600).decode().split('\r\n')[0]
+    def tearDown(self):
+        self.worker.join(3);self.listener.close();self.assertFalse(self.worker.is_alive())
+    def test_reject_unrelated_then_one_fragmented_callback(self):
+        self.run_listener()
+        self.assertIn('400',self.reply(target='/callback?code=test&state=fixture'))
+        self.assertIn('400',self.reply(method='POST'))
+        self.assertIn('400',self.reply(host='example.invalid'))
+        self.assertIn('400',self.reply(extra='Host: evil.example\r\n'))
+        self.assertEqual([],self.hits)
+        self.assertIn('400',self.reply(target='/auth/callback?code=test&state=wrong'))
+        self.assertIn('200',self.reply());self.worker.join();self.assertEqual([1],self.result)
+    def test_user_denial_can_finish_without_code(self):
+        self.run_listener();self.assertIn('200',self.reply(target='/auth/callback?error=access_denied&state=fixture'));self.worker.join();self.assertEqual([1],self.result)
+    def test_timeout(self):
+        self.run_listener(.1);self.worker.join();self.assertEqual([0],self.result)
+if __name__=='__main__':unittest.main()

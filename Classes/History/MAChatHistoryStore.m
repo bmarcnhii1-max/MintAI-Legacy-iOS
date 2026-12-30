@@ -75,7 +75,7 @@ NSString *const MAChatSessionSavedNotification = @"MAChatSessionSavedNotificatio
 - (NSString *)archivePath {
 	NSArray *paths = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES);
 	NSString *documentsDir = (paths.count > 0) ? paths[0] : nil;
-	return [documentsDir stringByAppendingPathComponent:@"ChatHistory.archive"];
+	return [documentsDir stringByAppendingPathComponent:@"MintAIOAuth-ChatHistory.archive"];
 }
 
 - (NSArray *)loadFromDiskNeedsMigration:(BOOL *)needsMigration {

@@ -2,7 +2,7 @@
 
 NSString *const MAWallpaperDidChangeNotification = @"MAWallpaperDidChangeNotification";
 
-static NSString *const kWallpaperFileName = @"chat_wallpaper.png";
+static NSString *const kWallpaperFileName = @"MintAIOAuth-wallpaper.png";
 
 @interface MAWallpaperStore ()
 @property (nonatomic, strong) UIImage *cachedImage;

@@ -9,6 +9,7 @@
 #import "MALocalProvider.h"
 #import "MACustomProvider.h"
 #import "MAKeychain.h"
+#import "MASIWCProvider.h"
 
 static NSString *const kActiveProviderDefaultsKey = @"MAActiveProviderIdentifier";
 
@@ -29,6 +30,7 @@ static NSString *const kActiveProviderDefaultsKey = @"MAActiveProviderIdentifier
 		_providers = @[
 			[[MADeepSeekProvider alloc] init],
 			[[MAOpenAIProvider alloc] init],
+			[[MASIWCProvider alloc] init],
 			[[MAClaudeProvider alloc] init],
 			[[MAOpenRouterProvider alloc] init],
 			[[MAMistralProvider alloc] init],
@@ -100,6 +102,7 @@ static NSString *const kActiveProviderDefaultsKey = @"MAActiveProviderIdentifier
 }
 
 - (void)loadPersistedSettingsIntoProvider:(id<MAProvider>)provider {
+	if ([provider isKindOfClass:[MASIWCProvider class]]) return; // credentials and model are account-scoped
 	NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
 	NSString *savedBaseURL = [defaults stringForKey:[self baseURLDefaultsKeyForProvider:provider]];
 	// При сохранении профиля всегда записывается URL. Пропускаем сотни пустых запросов в Keychain.
@@ -120,6 +123,7 @@ static NSString *const kActiveProviderDefaultsKey = @"MAActiveProviderIdentifier
 }
 
 - (void)persistSettingsForProvider:(id<MAProvider>)provider {
+	if ([provider isKindOfClass:[MASIWCProvider class]]) return; // credentials and model are account-scoped
 	[MAKeychain setString:provider.apiKey forKey:[self apiKeyKeychainKeyForProvider:provider]];
 
 	NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];

@@ -11,14 +11,14 @@ THEOS_PLATFORM_DEB_COMPRESSION_TYPE = gzip
 
 include $(THEOS)/makefiles/common.mk
 
-APPLICATION_NAME = MintAI
+APPLICATION_NAME = MintAIOAuth
 
 # ldid -S по умолчанию подписывает без entitlements вообще — из-за этого
 # Keychain (API-ключи) не переживает перезапуск приложения. Подписываем
 # с явным application-identifier/keychain-access-groups.
-MintAI_CODESIGN_FLAGS = -Sentitlements.plist
+MintAIOAuth_CODESIGN_FLAGS = -Sentitlements.plist
 
-MintAI_FILES = \
+MintAIOAuth_FILES = \
 	main.m \
 	Classes/App/MAAppDelegate.m \
 	Classes/App/MALocalization.m \
@@ -70,6 +70,11 @@ MintAI_FILES = \
 	Classes/Providers/MALocalProvider.m \
 	Classes/Providers/MACustomProvider.m \
 	Classes/Providers/MAClaudeProvider.m \
+	Classes/Providers/MALoopback.c \
+	Classes/Providers/MASIWCIdentity.m \
+	Classes/Providers/MASIWC.m \
+	Classes/Providers/MASIWCProvider.m \
+	Classes/Settings/MASIWCSettings.m \
 	Classes/Providers/MAProviderRegistry.m \
 	Classes/Providers/MAOpenAICompatibleImageProvider.m \
 	Classes/Providers/MAOpenAIImageProvider.m \
@@ -104,7 +109,7 @@ MintAI_FILES = \
 # Озвучку делает собственный формантный синтезатор VoxSynth (Classes/Voice/Vox):
 # чистый C, без внешних зависимостей и файлов данных. Десктопная проверка — Tools/.
 
-MintAI_CFLAGS = -fobjc-arc -Wall \
+MintAIOAuth_CFLAGS = -fobjc-arc -Wall \
 	-IClasses \
 	-IClasses/App \
 	-IClasses/Chat \
@@ -122,13 +127,13 @@ MintAI_CFLAGS = -fobjc-arc -Wall \
 	-fwrapv
 ifeq ($(THEOS_CURRENT_ARCH),arm64)
 # Общий с iOS 6 код использует методы UIKit, объявленные устаревшими в SDK 7.
-MintAI_CFLAGS += -Wno-error=deprecated-declarations
+MintAIOAuth_CFLAGS += -Wno-error=deprecated-declarations
 endif
-MintAI_CCFLAGS = -std=c++14 -stdlib=libc++
+MintAIOAuth_CCFLAGS = -std=c++14 -stdlib=libc++
 $(foreach source,$(wildcard Vendor/whisper/*.c Vendor/whisper/*.cpp),$(eval $(source)_CFLAGS = -O3 -DNDEBUG -Wno-error))
-MintAI_FRAMEWORKS = UIKit Foundation CoreGraphics CoreText ImageIO Security QuartzCore AVFoundation
+MintAIOAuth_FRAMEWORKS = UIKit Foundation CoreGraphics CoreText ImageIO Security QuartzCore AVFoundation
 # Для whisper.cpp нужна системная libc++ из iOS 6.
-MintAI_LDFLAGS = -stdlib=libc++ -lc++ -L$(THEOS_PROJECT_DIR)/Vendor/https -lcurl -lmbedtls -lmbedx509 -lmbedcrypto
+MintAIOAuth_LDFLAGS = -stdlib=libc++ -lc++ -L$(THEOS_PROJECT_DIR)/Vendor/https -lcurl -lmbedtls -lmbedx509 -lmbedcrypto
 
 include $(THEOS_MAKE_PATH)/application.mk
 

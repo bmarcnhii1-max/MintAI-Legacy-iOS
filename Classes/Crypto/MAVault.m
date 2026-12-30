@@ -5,7 +5,7 @@
 #import <CommonCrypto/CommonHMAC.h>         // CCHmac
 #import <CommonCrypto/CommonKeyDerivation.h> // CCKeyDerivationPBKDF
 
-static NSString *const kVaultService = @"com.mintai.app.vault";
+static NSString *const kVaultService = @"org.retrotalk.mintai.oauth.vault";
 static NSString *const kPlainAccount = @"master";   // мастер-ключ открытым видом (PIN не задан)
 static NSString *const kWrappedAccount = @"wrapped"; // мастер-ключ, зашифрованный ключом из PIN
 

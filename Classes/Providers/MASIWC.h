@@ -1,0 +1,15 @@
+// MintAI OAuth fork additions, GPL-3.0. Native, public OAuth client.
+#import <Foundation/Foundation.h>
+typedef void (^MAVoidResult)(NSError *error);
+typedef void (^MATokenResult)(NSString *token, NSError *error);
+@interface MASIWC : NSObject
++ (instancetype)shared;
+@property (nonatomic, readonly) NSString *selected;
+- (NSArray *)accounts; // sanitized rows: client_id, email only
+- (BOOL)canUsePlan;
+- (void)signIn:(NSString *)client completion:(MAVoidResult)done;
+- (void)cancelSignIn;
+- (void)signOut:(MAVoidResult)done;
+- (void)withToken:(MATokenResult)done;
+@end
+NSError *MASIWCError(NSString *message);

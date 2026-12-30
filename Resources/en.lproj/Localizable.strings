@@ -226,3 +226,13 @@
 "Не удалось установить соединение TLS. Проверьте доступ к серверу из другой сети." = "TLS connection failed. Try connecting to the server from another network.";
 
 "Список моделей пуст." = "The model list is empty.";
+
+"Аккаунты" = "Accounts";
+"Вход открывается в системном браузере. Переписки ChatGPT не импортируются." = "Sign-in opens in the system browser. ChatGPT conversations are not imported.";
+"Отменить вход" = "Cancel sign-in";
+"Загрузить доступные модели" = "Load available models";
+"Выйти из ChatGPT" = "Sign out of ChatGPT";
+"Ожидание системного браузера…" = "Waiting for the system browser…";
+"Вход выполнен. Загрузите модели." = "Signed in. Load your available models.";
+"Сначала войдите и выберите модель." = "Sign in and choose a model first.";
+"Вы вышли." = "Signed out.";

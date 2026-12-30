@@ -23,3 +23,13 @@ __pycache__/
 /Tools/layout_test64
 /Tools/markdown_test
 /Tools/stream_test
+
+# Local verification and throwaway host test outputs
+/build-mintai-test/
+/Tools/layout_test32
+/Tools/layout_test64
+/Tools/stt_test
+/Tools/vox_test
+/Tools/call_test
+/Tools/stream_test
+/Tools/markdown_test

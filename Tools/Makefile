@@ -42,3 +42,7 @@ test: vox_test stt_test call_test test-layout test-markdown test-stream
 	./call_test
 clean:
 	rm -f vox_cli vox_test stt_test call_test layout_test32 layout_test64 markdown_test stream_test $(WOBJ) *.wav
+.PHONY: test-oauth
+test-oauth:
+	python3 test_oauth_loopback.py
+	python3 test_oauth_wiring.py

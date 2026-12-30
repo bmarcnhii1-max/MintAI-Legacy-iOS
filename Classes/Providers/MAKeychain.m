@@ -2,7 +2,7 @@
 #import "MAVault.h"
 #import <Security/Security.h>
 
-static NSString *const kMAKeychainService = @"com.mintai.app";
+static NSString *const kMAKeychainService = @"org.retrotalk.mintai.oauth";
 
 @implementation MAKeychain
 
