@@ -8,6 +8,8 @@ typedef void (^MATokenResult)(NSString *token, NSError *error);
 - (NSArray *)accounts; // sanitized rows: client_id, email only
 - (BOOL)canUsePlan;
 - (void)signIn:(NSString *)client completion:(MAVoidResult)done;
+// A synthetic, one-time loopback URL only; never opens an OAuth page.
+- (void)testYozoraManually:(BOOL)manual completion:(MAVoidResult)done;
 - (void)cancelSignIn;
 - (void)signOut:(MAVoidResult)done;
 - (void)withToken:(MATokenResult)done;

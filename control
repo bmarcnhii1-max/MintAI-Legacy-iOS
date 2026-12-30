@@ -1,6 +1,6 @@
 Package: org.retrotalk.mintai.oauth
 Name: MintAI OAuth
-Version: 1.2+oauth1-1
+Version: 1.2+oauth2-1
 Architecture: iphoneos-arm
 Description: Универсальный ИИ-клиент
 Maintainer: MintAI OAuth fork contributors

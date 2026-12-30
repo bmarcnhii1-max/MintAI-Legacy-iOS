@@ -11,6 +11,16 @@ class Wiring(unittest.TestCase):
         self.assertLess(settings.index('initWithPlan:'),settings.index('if (self.quickSelection'))
         page=text('Classes/Settings/MASIWCSettings.m')
         for needle in ['signIn:client','listModels:', 'Continue with ChatGPT','activeProvider=self.planProvider','signOut:']:self.assertIn(needle,page)
+    def test_yozora_settings_can_only_start_a_neutral_test(self):
+        page=text('Classes/Settings/MASIWCSettings.m');self.assertIn('testYozoraManually:manual',page)
+        auth=text('Classes/Providers/MASIWC.m')
+        probe=auth.split('- (void)testYozoraManually:',1)[1].split('- (void)signIn:',1)[0]
+        for needle in ['MAListenLocal','MAWaitForYozoraProbe','http://127.0.0.1:%u/mintai/yozora-test?state=%@','if(manual){[UIPasteboard generalPasteboard].string=local;return;}', 'yozora-mintai://open?', 'MAFormEncode(@{@"url":local})', 'openURL:outer']:
+            self.assertIn(needle,probe)
+        for forbidden in ['https://','fetch(', 'issuer','code_verifier','NSHTTPCookie','id_token','MAReadOAuthStore','db:YES','access_token','login_hint']:
+            self.assertNotIn(forbidden,probe)
+        real=auth.split('- (void)signIn:',1)[1]
+        self.assertNotIn('yozora-mintai',real);self.assertNotIn('UIPasteboard',real)
     def test_isolated_installer(self):
         with (P/'Resources/Info.plist').open('rb') as f:i=plistlib.load(f)
         with (P/'entitlements.plist').open('rb') as f:e=plistlib.load(f)

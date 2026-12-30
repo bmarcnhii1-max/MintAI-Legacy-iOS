@@ -2,6 +2,7 @@
 """Exercise the fork's compiled production callback listener, on real loopback sockets."""
 import ctypes as C, pathlib, socket, subprocess, tempfile, threading, time, unittest
 from urllib.parse import parse_qsl
+from urllib.request import build_opener, ProxyHandler
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 CB=C.CFUNCTYPE(C.c_int,C.c_char_p,C.c_void_p)
 class Listener(unittest.TestCase):
@@ -11,6 +12,7 @@ class Listener(unittest.TestCase):
         lib=pathlib.Path(cls.tmp.name,'loopback.so')
         subprocess.run(['cc','-O2','-Wall','-Wextra','-Werror','-shared','-fPIC',str(ROOT/'Classes/Providers/MALoopback.c'),'-o',str(lib)],check=True)
         cls.lib=C.CDLL(str(lib));cls.lib.MAListenLocal.argtypes=[C.POINTER(C.c_uint16)]
+        cls.lib.MAWaitForYozoraProbe.argtypes=[C.c_int,C.c_uint16,C.c_double,C.c_char_p]
         cls.lib.MAWaitForCallback.argtypes=[C.c_int,C.c_uint16,C.c_double,CB,C.c_void_p]
     @classmethod
     def tearDownClass(cls):cls.tmp.cleanup()
@@ -43,6 +45,40 @@ class Listener(unittest.TestCase):
         self.assertIn('200',self.reply());self.worker.join();self.assertEqual([1],self.result)
     def test_user_denial_can_finish_without_code(self):
         self.run_listener();self.assertIn('200',self.reply(target='/auth/callback?error=access_denied&state=fixture'));self.worker.join();self.assertEqual([1],self.result)
+    probe_state='dummy_abcdefghijklmnopqrstuvwxyz0123456789-'  # synthetic; length 43
+    def run_probe(self,seconds=2):
+        self.assertEqual(len(self.probe_state),43)
+        self.worker=threading.Thread(target=lambda:self.result.append(self.lib.MAWaitForYozoraProbe(self.listener.fileno(),self.port,seconds,self.probe_state.encode())))
+        self.worker.start()
+    def test_manual_neutral_probe(self):
+        self.run_probe()
+        target='/mintai/yozora-test?state='+self.probe_state
+        for invalid in ('/auth/callback?state='+self.probe_state,target+'extra',target+'&code=dummy','/mintai/yozora-test?state=dummy'):
+            self.assertIn('400',self.reply(target=invalid))
+        self.assertIn('400',self.reply(target=target,host='example.invalid'))
+        self.assertIn('400',self.reply(target=target,method='POST'))
+        finish=target.replace('yozora-test','yozora-return')
+        self.assertIn('400',self.reply(target=finish))
+        self.assertIn('302',self.reply(target=target))
+        self.assertIn('400',self.reply(target=finish+'z'))
+        self.assertIn('400',self.reply(target=finish,host='example.invalid'))
+        self.assertIn('200',self.reply(target=finish));self.worker.join()
+        self.assertEqual([1],self.result)
+    def test_neutral_path_does_not_complete_real_signin_listener(self):
+        self.run_listener()
+        self.assertIn('400',self.reply(target='/mintai/yozora-test?state='+self.probe_state));self.assertEqual([],self.hits)
+        self.assertIn('200',self.reply())
+    def test_browser_follows_real_neutral_redirect(self):
+        self.run_probe()
+        source=f'http://127.0.0.1:{self.port}/mintai/yozora-test?state={self.probe_state}'
+        client=build_opener(ProxyHandler({}))
+        with client.open(source,timeout=2) as reply:
+            self.assertEqual(200,reply.status)
+            self.assertEqual(source.replace('yozora-test','yozora-return'),reply.geturl())
+            self.assertTrue(reply.read().startswith(b'PASS: local navigation only.'))
+        self.worker.join();self.assertEqual([1],self.result)
+    def test_neutral_timeout(self):
+        self.run_probe(.05);self.worker.join();self.assertEqual([0],self.result)
     def test_timeout(self):
         self.run_listener(.1);self.worker.join();self.assertEqual([0],self.result)
 if __name__=='__main__':unittest.main()

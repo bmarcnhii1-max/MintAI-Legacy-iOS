@@ -40,6 +40,26 @@ static int received(const char *q,void *ctx){NSMutableDictionary *p=(__bridge NS
 - (void)closeListener{if(_listener>=0){shutdown(_listener,SHUT_RDWR);close(_listener);_listener=-1;}}
 - (void)end:(NSError *)error{[self closeListener];if(_bg!=UIBackgroundTaskInvalid){[[UIApplication sharedApplication] endBackgroundTask:_bg];_bg=UIBackgroundTaskInvalid;}MAVoidResult b=_finish;_finish=nil;++_attempt;if(b)b(error);}
 - (void)cancelSignIn{[self end:MASIWCError(@"Sign-in cancelled.")];}
+- (void)testYozoraManually:(BOOL)manual completion:(MAVoidResult)done{
+ [self cancelSignIn];_finish=[done copy];
+ NSUInteger seq=_attempt;NSString *state=randomText();uint16_t port=0;
+ _listener=state?MAListenLocal(&port):-1;int reader=_listener<0?-1:dup(_listener);
+ if(reader<0){[self end:MASIWCError(@"Could not start the local navigation test.")];return;}
+ NSString *local=[NSString stringWithFormat:@"http://127.0.0.1:%u/mintai/yozora-test?state=%@",port,state];
+ _bg=[[UIApplication sharedApplication]beginBackgroundTaskWithExpirationHandler:^{
+   if(seq==self->_attempt)[self end:MASIWCError(@"iOS suspended the local test. Return to MintAI and retry.")];
+ }];
+ dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT,0),^{@autoreleasepool{
+   BOOL got=MAWaitForYozoraProbe(reader,port,90,state.UTF8String);close(reader);
+   dispatch_async(dispatch_get_main_queue(),^{if(seq!=self->_attempt)return;
+     [self end:got?nil:MASIWCError(@"No local callback. Start a fresh test and open it immediately.")];
+   });
+ }});
+ if(manual){[UIPasteboard generalPasteboard].string=local;return;}
+ // Only this locally generated synthetic URL is transferred. No arbitrary target is accepted.
+ NSURL *outer=[NSURL URLWithString:[@"yozora-mintai://open?" stringByAppendingString:MAFormEncode(@{@"url":local})]];
+ if(!outer||![[UIApplication sharedApplication]openURL:outer])[self end:MASIWCError(@"Patched Yozora was not found. Use the manual test with stock Yozora.")];
+}
 - (void)signIn:(NSString *)client completion:(MAVoidResult)done{
  [self cancelSignIn];_finish=[done copy];NSUInteger seq=_attempt;NSDictionary *db=[self db:YES];NSString *host=S(db[@"host"]),*state=randomText(),*nonce=randomText(),*verifier=randomText();NSDictionary *previous=client?db[@"accounts"][client]:nil;
  if(!host.length||!state||!nonce||!verifier||(client&&(!issued(client)||!previous))){[self end:MASIWCError(@"Unlock the device and check the app’s Keychain entitlements.")];return;}

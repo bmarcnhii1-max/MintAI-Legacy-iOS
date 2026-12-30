@@ -236,3 +236,13 @@
 "Вход выполнен. Загрузите модели." = "Signed in. Load your available models.";
 "Сначала войдите и выберите модель." = "Sign in and choose a model first.";
 "Вы вышли." = "Signed out.";
+"Скопировать тест для Yozora" = "Copy test for Yozora";
+"Автотест Yozora" = "Test patched Yozora";
+"Обычная Yozora · без аккаунта" = "Stock Yozora · no account";
+"Специальная сборка · без аккаунта" = "Patched Yozora · no account";
+"Нажмите для отмены" = "Tap to cancel";
+"Обычная Yozora: скопируйте тест и вставьте в адресную строку. Автотест требует специальной сборки Yozora. Обе проверки локальные, без аккаунта. Для входа используется только системный браузер." = "Stock Yozora: copy the test and paste it in the address bar. The targeted test requires patched Yozora. Both tests are local; no account needed. Only the system browser is used for sign-in.";
+"Ссылка скопирована. Откройте Yozora, вставьте в адресную строку и вернитесь в MintAI." = "Link copied. Open Yozora, paste it in the address bar, then return to MintAI.";
+"Ожидание локального запроса Yozora…" = "Waiting for a local request from Yozora…";
+"PASS: адрес открыт. Это не вход в аккаунт." = "PASS: local address opened. No account sign-in was tested.";
+"PASS: автотест завершён. Вход в аккаунт не проверялся." = "PASS: targeted handoff completed. No account sign-in was tested.";
