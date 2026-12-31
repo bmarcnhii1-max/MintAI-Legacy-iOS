@@ -21,6 +21,35 @@ class Wiring(unittest.TestCase):
             self.assertNotIn(forbidden,probe)
         real=auth.split('- (void)signIn:',1)[1]
         self.assertNotIn('yozora-mintai',real);self.assertNotIn('UIPasteboard',real)
+    def test_settings_can_choose_os_owned_safari_without_changing_oauth_contract(self):
+        page=text('Classes/Settings/MASIWCSettings.m'); auth=text('Classes/Providers/MASIWC.m')
+        self.assertIn('([MASIWC hasSystemSafariPanel]?1:0)',page)
+        self.assertIn('setBool:![self useSystemPanel]',page)
+        self.assertIn('signIn:client inSystemSafariFrom:([self useSystemPanel]?self:nil)',page)
+        self.assertIn('dlopen("/System/Library/Frameworks/SafariServices.framework/SafariServices"',auth)
+        self.assertNotIn('SafariServices',text('Makefile')) # no iOS 6 launch-time dependency
+        self.assertIn('NSClassFromString(@"SFSafariViewController")',auth)
+        route=auth.split('- (void)signIn:(NSString *)client inSystemSafariFrom:',1)[1].split('- (void)withToken:',1)[0]
+        self.assertIn('MAListenLocal(&port)',route)
+        self.assertLess(route.index('MAListenLocal(&port)'),route.index('presentSafariURL:url'))
+        self.assertEqual(route.count('http://127.0.0.1:%u/auth/callback'),1)
+        self.assertEqual(route.count('@"redirect_uri":redirect'),2)
+        self.assertIn('MAWaitForCallback(reader,port,150,received',route)
+        self.assertIn('if(presenter){',route)
+        self.assertIn('[[UIApplication sharedApplication] openURL:url]',route)
+        for name in ['evaluateJavaScript','NSHTTPCookie','id_token_hint','login_hint','ASWebAuthenticationSession','callbackURLScheme']:
+            self.assertNotIn(name,route)
+
+    def test_system_panel_respects_cancellation_and_superseded_attempts(self):
+        auth=text('Classes/Providers/MASIWC.m')
+        self.assertIn('if(controller!=_safariPanel)return;',auth)
+        self.assertIn('_safariPanel.delegate=nil;_safariPanel=nil;[self cancelSignIn];',auth)
+        self.assertIn('end:(NSError *)error{[self closeSafariPanel];[self closeListener];',auth)
+        self.assertIn('if(seq!=self->_attempt)return;[self closeListener];[self closeSafariPanel];',auth)
+        self.assertLess(auth.index('[self closeSafariPanel];NSDictionary *r=pending'),auth.index('fetch(tokenURL,@{@"grant_type":@"authorization_code"'))
+        self.assertIn('panel.modalPresentationStyle=UIModalPresentationFullScreen;',auth)
+        self.assertIn('!host.view.window || host.presentedViewController',auth)
+
     def test_reauthorization_keeps_identity_out_of_browser_url(self):
         auth=text('Classes/Providers/MASIWC.m')
         real=auth.split('- (void)signIn:',1)[1].split('- (void)withToken:',1)[0]

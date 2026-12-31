@@ -9,6 +9,29 @@
 #import "MALoopback.h"
 #import "MAOAuthRefresh.h"
 #import "MAHTTPClient.h"
+#import <dlfcn.h>
+
+// Build with the existing iOS 6/7 SDKs; no SafariServices symbol is linked.
+// This is only a declaration of the public, documented iOS 9 APIs we dispatch.
+@interface MASystemSafariAPI : UIViewController
+- (instancetype)initWithURL:(NSURL *)URL;
+@property(nonatomic, weak) id delegate;
+@end
+
+static Class MASystemSafariClass(void) {
+ static Class browserClass;
+ static dispatch_once_t once;
+ dispatch_once(&once, ^{
+   // No application-provided framework or path is accepted.
+   void *image=dlopen("/System/Library/Frameworks/SafariServices.framework/SafariServices",RTLD_LAZY|RTLD_LOCAL);
+   if(image){
+     Class cls=NSClassFromString(@"SFSafariViewController");
+     if([cls isSubclassOfClass:[UIViewController class]] && [cls instancesRespondToSelector:@selector(initWithURL:)] &&
+        [cls instancesRespondToSelector:@selector(setDelegate:)]) browserClass=cls;
+   }
+ });
+ return browserClass;
+}
 
 static NSString *const issuer=@"https://auth.openai.com",*const resource=@"https://api.openai.com/v1",*const tokenURL=@"https://auth.openai.com/api/accounts/oauth/token";
 NSError *MASIWCError(NSString *t){return [NSError errorWithDomain:@"MintAI.OAuth" code:1 userInfo:@{NSLocalizedDescriptionKey:t}];}
@@ -30,7 +53,7 @@ static void configured(NSString *key,NSString *pinned,void(^done)(NSString *,NSE
  });
 }
 static int received(const char *q,void *ctx){NSMutableDictionary *p=(__bridge NSMutableDictionary *)ctx;NSDictionary *r=MAQueryPairs([NSString stringWithUTF8String:q]);if(!r||![r[@"state"] isEqual:p[@"state"]]||(!S(r[@"error"]).length&&!S(r[@"code"]).length))return 0;p[@"result"]=r;return 1;}
-@implementation MASIWC {NSUInteger _attempt; int _listener; UIBackgroundTaskIdentifier _bg; NSMutableArray *_waiters; NSString *_refreshClient; MAVoidResult _finish;}
+@implementation MASIWC {NSUInteger _attempt; int _listener; UIBackgroundTaskIdentifier _bg; NSMutableArray *_waiters; NSString *_refreshClient; MAVoidResult _finish; MASystemSafariAPI *_safariPanel;}
 + (instancetype)shared{static MASIWC *s;static dispatch_once_t once;dispatch_once(&once,^{s=[self new];});return s;}
 - (instancetype)init{if((self=[super init])){_listener=-1;_bg=UIBackgroundTaskInvalid;}return self;}
 - (NSDictionary *)db:(BOOL)create{OSStatus s=0;NSDictionary *db=MAReadOAuthStore(&s);if(db)return db;if(!create||s!=errSecItemNotFound)return nil;CFUUIDRef u=CFUUIDCreate(NULL);if(!u)return nil;NSString *uuid=CFBridgingRelease(CFUUIDCreateString(NULL,u));CFRelease(u);db=@{@"host":[@"urn:uuid:" stringByAppendingString:uuid.lowercaseString],@"accounts":@{}};return MAWriteOAuthStore(db)?db:nil;}
@@ -39,7 +62,33 @@ static int received(const char *q,void *ctx){NSMutableDictionary *p=(__bridge NS
 - (BOOL)canUsePlan{NSDictionary *d=[self db:NO];NSString *cid=S(d[@"active"]);NSDictionary *p=d[@"accounts"][cid];return plan(p[@"scope"])&&S(p[@"refresh_token"]).length;}
 - (BOOL)save:(NSDictionary *)p client:(NSString *)cid select:(BOOL)select{NSMutableDictionary *db=[[self db:NO] mutableCopy];if(!db||!issued(cid))return NO;NSMutableDictionary *a=[db[@"accounts"] mutableCopy];if(!a)return NO;a[cid]=p;db[@"accounts"]=a;if(select)db[@"active"]=cid;return MAWriteOAuthStore(db);}
 - (void)closeListener{if(_listener>=0){shutdown(_listener,SHUT_RDWR);close(_listener);_listener=-1;}}
-- (void)end:(NSError *)error{[self closeListener];if(_bg!=UIBackgroundTaskInvalid){[[UIApplication sharedApplication] endBackgroundTask:_bg];_bg=UIBackgroundTaskInvalid;}MAVoidResult b=_finish;_finish=nil;++_attempt;if(b)b(error);}
++ (BOOL)hasSystemSafariPanel{return MASystemSafariClass()!=Nil;}
+- (void)closeSafariPanel{
+ MASystemSafariAPI *panel=_safariPanel;_safariPanel=nil;panel.delegate=nil;
+ if(panel.presentingViewController && !panel.isBeingDismissed)
+   [panel dismissViewControllerAnimated:NO completion:nil];
+}
+- (void)safariViewControllerDidFinish:(UIViewController *)controller{
+ if(controller!=_safariPanel)return;
+ // SafariServices dismisses after Done. Do not dismiss twice or cancel a newer request.
+ _safariPanel.delegate=nil;_safariPanel=nil;[self cancelSignIn];
+}
+- (BOOL)presentSafariURL:(NSURL *)url from:(UIViewController *)host{
+ Class cls=MASystemSafariClass();
+ if(!cls || !host || ![host isViewLoaded] || !host.view.window || host.presentedViewController ||
+    host.isBeingDismissed || ![[url scheme] isEqualToString:@"https"] ||
+    ![[url host] isEqualToString:@"auth.openai.com"] ||
+    ![[url path] isEqualToString:@"/api/accounts/authorize"])return NO;
+ MASystemSafariAPI *panel=[(MASystemSafariAPI *)[cls alloc] initWithURL:url];
+ if(!panel)return NO;
+ panel.modalPresentationStyle=UIModalPresentationFullScreen;
+ panel.delegate=self;_safariPanel=panel;
+ // No animation: the timeout, Done and callback paths can dismiss immediately.
+ [host presentViewController:panel animated:NO completion:nil];
+ if(!panel.presentingViewController){[self closeSafariPanel];return NO;}
+ return YES;
+}
+- (void)end:(NSError *)error{[self closeSafariPanel];[self closeListener];if(_bg!=UIBackgroundTaskInvalid){[[UIApplication sharedApplication] endBackgroundTask:_bg];_bg=UIBackgroundTaskInvalid;}MAVoidResult b=_finish;_finish=nil;++_attempt;if(b)b(error);}
 - (void)cancelSignIn{[self end:MASIWCError(@"Sign-in cancelled.")];}
 - (void)testYozoraManually:(BOOL)manual completion:(MAVoidResult)done{
  [self cancelSignIn];_finish=[done copy];
@@ -62,6 +111,9 @@ static int received(const char *q,void *ctx){NSMutableDictionary *p=(__bridge NS
  if(!outer||![[UIApplication sharedApplication]openURL:outer])[self end:MASIWCError(@"Patched Yozora was not found. Use the manual test with stock Yozora.")];
 }
 - (void)signIn:(NSString *)client completion:(MAVoidResult)done{
+ [self signIn:client inSystemSafariFrom:nil completion:done];
+}
+- (void)signIn:(NSString *)client inSystemSafariFrom:(UIViewController *)presenter completion:(MAVoidResult)done{
  [self cancelSignIn];_finish=[done copy];NSUInteger seq=_attempt;NSDictionary *db=[self db:YES];NSString *host=S(db[@"host"]),*state=randomText(),*nonce=randomText(),*verifier=randomText();NSDictionary *previous=client?db[@"accounts"][client]:nil;
  if(!host.length||!state||!nonce||!verifier||(client&&(!issued(client)||!previous))){[self end:MASIWCError(@"Unlock the device and check the app’s Keychain entitlements.")];return;}
  uint16_t port=0;_listener=MAListenLocal(&port);int reader=_listener<0?-1:dup(_listener);if(reader<0){[self end:MASIWCError(@"Cannot open a local callback listener.")];return;}
@@ -73,7 +125,7 @@ static int received(const char *q,void *ctx){NSMutableDictionary *p=(__bridge NS
  NSMutableDictionary *pending=[@{@"state":state} mutableCopy];
  dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT,0),^{@autoreleasepool {
   BOOL got=MAWaitForCallback(reader,port,150,received,(__bridge void *)pending);close(reader);
-  dispatch_async(dispatch_get_main_queue(),^{if(seq!=self->_attempt)return;[self closeListener];NSDictionary *r=pending[@"result"];NSString *cid=S(r[@"client_id"]);if(client&&!cid.length)cid=client;
+  dispatch_async(dispatch_get_main_queue(),^{if(seq!=self->_attempt)return;[self closeListener];[self closeSafariPanel];NSDictionary *r=pending[@"result"];NSString *cid=S(r[@"client_id"]);if(client&&!cid.length)cid=client;
    if(!got||S(r[@"error"]).length||!issued(cid)||(client&&![cid isEqual:client])){[self end:MASIWCError(got?@"Consent was declined or the callback was invalid.":@"Timed out waiting for the system browser.")];return;}
    fetch(tokenURL,@{@"grant_type":@"authorization_code",@"code":r[@"code"],@"client_id":cid,@"code_verifier":verifier,@"redirect_uri":redirect,@"resource":resource},^(NSDictionary *tokens,NSError *err){
     if(seq!=self->_attempt)return;if(err||!bearer(tokens)||!S(tokens[@"refresh_token"]).length||!S(tokens[@"id_token"]).length){[self end:err?:MASIWCError(@"Incomplete OAuth token response.")];return;}
@@ -88,6 +140,10 @@ static int received(const char *q,void *ctx){NSMutableDictionary *p=(__bridge NS
   });
  }});
  NSURL *url=[NSURL URLWithString:[NSString stringWithFormat:@"%@/api/accounts/authorize?%@",issuer,MAFormEncode(q)]];
+ if(presenter){
+   if(!url||![self presentSafariURL:url from:presenter])[self end:MASIWCError(@"System Safari panel unavailable. Disable the panel option to use the regular system browser.")];
+   return;
+ }
  if(!url||![[UIApplication sharedApplication] openURL:url])[self end:MASIWCError(@"The system browser could not open.")];
 }
 - (void)withToken:(MATokenResult)done{

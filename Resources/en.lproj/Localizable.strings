@@ -246,3 +246,10 @@
 "Ожидание локального запроса Yozora…" = "Waiting for a local request from Yozora…";
 "PASS: адрес открыт. Это не вход в аккаунт." = "PASS: local address opened. No account sign-in was tested.";
 "PASS: автотест завершён. Вход в аккаунт не проверялся." = "PASS: targeted handoff completed. No account sign-in was tested.";
+
+/* Optional OS-owned Safari presentation */
+"Окно Safari в MintAI" = "Safari panel in MintAI";
+"Включено · системный движок Safari" = "On · uses the system Safari engine";
+"Выключено · открывается отдельный браузер" = "Off · opens the separate browser";
+"Нажмите Continue with ChatGPT для входа в системном окне Safari." = "Tap Continue with ChatGPT to sign in using the system Safari panel.";
+"Вход откроется в отдельном системном браузере." = "Sign-in will open in the separate system browser.";

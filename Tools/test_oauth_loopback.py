@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Exercise the fork's compiled production callback listener, on real loopback sockets."""
-import ctypes as C, pathlib, socket, subprocess, tempfile, threading, time, unittest
+import ctypes as C, fcntl, os, pathlib, socket, subprocess, tempfile, threading, time, unittest
 from urllib.parse import parse_qsl
 from urllib.request import build_opener, ProxyHandler
 ROOT=pathlib.Path(__file__).resolve().parents[1]
@@ -43,6 +43,32 @@ class Listener(unittest.TestCase):
         self.assertEqual([],self.hits)
         self.assertIn('400',self.reply(target='/auth/callback?code=test&state=wrong'))
         self.assertIn('200',self.reply());self.worker.join();self.assertEqual([1],self.result)
+    def test_disconnected_navigation_does_not_abandon_listener(self):
+        # A browser can cancel a speculative connection before sending a request.
+        self.run_listener()
+        self.assertTrue(fcntl.fcntl(self.listener.fileno(),fcntl.F_GETFL)&os.O_NONBLOCK)
+        with socket.create_connection(('127.0.0.1',self.port),2):
+            pass
+        self.assertIn('200',self.reply());self.worker.join();self.assertEqual([1],self.result)
+    def test_partial_interrupted_writes_deliver_complete_browser_page(self):
+        # Exercise the real server over TCP with deterministic short writes;
+        # normal browsers must get the complete Content-Length body.
+        root=pathlib.Path(self.tmp.name)
+        adapter=root/'writes.c'; obj=root/'short.o'; lib=root/'short.so'
+        adapter.write_text('#include <sys/socket.h>\n#include <errno.h>\n'
+                           'ssize_t ma_short_send(int d,const void*b,size_t n,int f){'
+                           'static int first=1;if(first){first=0;errno=EINTR;return -1;}'
+                           'return send(d,b,n>7?7:n,f);}')
+        subprocess.run(['cc','-Wall','-Wextra','-Werror','-O2','-fPIC','-Dsend=ma_short_send','-c',
+                        str(ROOT/'Classes/Providers/MALoopback.c'),'-o',str(obj)],check=True)
+        subprocess.run(['cc','-Wall','-Wextra','-Werror','-shared','-fPIC',str(obj),str(adapter),'-o',str(lib)],check=True)
+        self.lib=C.CDLL(str(lib));self.lib.MAWaitForCallback.argtypes=[C.c_int,C.c_uint16,C.c_double,CB,C.c_void_p]
+        self.run_listener()
+        target=f'http://127.0.0.1:{self.port}/auth/callback?code=test&state=fixture'
+        with build_opener(ProxyHandler({})).open(target,timeout=2) as response:
+            body=response.read();self.assertEqual(int(response.headers['Content-Length']),len(body))
+            self.assertEqual(b'Return to MintAI OAuth.',body)
+        self.worker.join();self.assertEqual([1],self.result)
     def test_user_denial_can_finish_without_code(self):
         self.run_listener();self.assertIn('200',self.reply(target='/auth/callback?error=access_denied&state=fixture'));self.worker.join();self.assertEqual([1],self.result)
     probe_state='dummy_abcdefghijklmnopqrstuvwxyz0123456789-'  # synthetic; length 43
