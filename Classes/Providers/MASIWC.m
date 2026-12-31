@@ -7,6 +7,7 @@
 #import "MASIWC.h"
 #import "MASIWCInternal.h"
 #import "MALoopback.h"
+#import "MAOAuthRefresh.h"
 #import "MAHTTPClient.h"
 
 static NSString *const issuer=@"https://auth.openai.com",*const resource=@"https://api.openai.com/v1",*const tokenURL=@"https://auth.openai.com/api/accounts/oauth/token";
@@ -66,7 +67,8 @@ static int received(const char *q,void *ctx){NSMutableDictionary *p=(__bridge NS
  uint16_t port=0;_listener=MAListenLocal(&port);int reader=_listener<0?-1:dup(_listener);if(reader<0){[self end:MASIWCError(@"Cannot open a local callback listener.")];return;}
  NSString *redirect=[NSString stringWithFormat:@"http://127.0.0.1:%u/auth/callback",port];
  NSMutableDictionary *q=[@{@"client_id":client?:@"dynamic_agent_client",@"ext_agent_host_id":host,@"response_type":@"code",@"redirect_uri":redirect,@"scope":@"openid profile email offline_access resource.invoke chatgpt.tokens.use.direct",@"resource":resource,@"state":state,@"nonce":nonce,@"code_challenge_method":@"S256",@"code_challenge":challenge(verifier)} mutableCopy];
- if(!client)q[@"agent_name_hint"]=@"MintAI OAuth";else if(S(previous[@"id_token"]).length)q[@"id_token_hint"]=previous[@"id_token"];
+ // Reauthorization uses the account selector. No stored identity token or email enters the browser URL.
+ if(!client)q[@"agent_name_hint"]=@"MintAI OAuth";
  _bg=[[UIApplication sharedApplication]beginBackgroundTaskWithExpirationHandler:^{if(seq==self->_attempt)[self end:MASIWCError(@"iOS suspended the sign-in. Return to the app and try again.")];}];
  NSMutableDictionary *pending=[@{@"state":state} mutableCopy];
  dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT,0),^{@autoreleasepool {
@@ -97,7 +99,10 @@ static int received(const char *q,void *ctx){NSMutableDictionary *p=(__bridge NS
  fetch(tokenURL,@{@"grant_type":@"refresh_token",@"client_id":cid,@"refresh_token":old,@"resource":resource},^(NSDictionary *j,NSError *e){
   NSDictionary *current=[self db:NO],*before=current[@"accounts"][cid];NSString *tok=nil;
   if(![before[@"refresh_token"] isEqual:old])e=MASIWCError(@"Session changed; the previous token was discarded.");
-  if(!e&&bearer(j)){NSMutableDictionary *fresh=[before mutableCopy];fresh[@"access_token"]=j[@"access_token"];fresh[@"expires"]=@([[NSDate date]timeIntervalSince1970]+[j[@"expires_in"]doubleValue]);if(S(j[@"refresh_token"]).length)fresh[@"refresh_token"]=j[@"refresh_token"];if(j[@"scope"])fresh[@"scope"]=S(j[@"scope"]);
+  NSString *replacement=S(j[@"refresh_token"]);NSData *replacementBytes=[replacement dataUsingEncoding:NSUTF8StringEncoding],*oldBytes=[old dataUsingEncoding:NSUTF8StringEncoding];
+  if(!e&&bearer(j)&&!MAOAuthReplacementValid(replacementBytes.bytes,replacementBytes.length,oldBytes.bytes,oldBytes.length))
+   e=MASIWCError(@"OpenAI did not return a valid replacement refresh token. Sign in again.");
+  if(!e&&bearer(j)){NSMutableDictionary *fresh=[before mutableCopy];fresh[@"access_token"]=j[@"access_token"];fresh[@"expires"]=@([[NSDate date]timeIntervalSince1970]+[j[@"expires_in"]doubleValue]);fresh[@"refresh_token"]=replacement;if(j[@"scope"])fresh[@"scope"]=S(j[@"scope"]);
    if(![self save:fresh client:cid select:NO])e=MASIWCError(@"Keychain could not save the refreshed token.");else if(![current[@"active"] isEqual:cid]||!plan(fresh[@"scope"]))e=MASIWCError(@"Account or plan permission changed.");else tok=fresh[@"access_token"];
   }else if(!e)e=MASIWCError(@"Invalid refreshed token. Sign in again.");NSArray *w=[self->_waiters copy];self->_waiters=nil;self->_refreshClient=nil;for(MATokenResult callback in w)callback(tok,e);
  });

@@ -21,6 +21,21 @@ class Wiring(unittest.TestCase):
             self.assertNotIn(forbidden,probe)
         real=auth.split('- (void)signIn:',1)[1]
         self.assertNotIn('yozora-mintai',real);self.assertNotIn('UIPasteboard',real)
+    def test_reauthorization_keeps_identity_out_of_browser_url(self):
+        auth=text('Classes/Providers/MASIWC.m')
+        real=auth.split('- (void)signIn:',1)[1].split('- (void)withToken:',1)[0]
+        for hint in ['id_token_hint','login_hint']:
+            self.assertNotIn(hint,real)
+        self.assertIn('client?:@"dynamic_agent_client"',real)
+        self.assertIn('MACheckIDToken',real)
+    def test_refresh_guard_precedes_atomic_store(self):
+        auth=text('Classes/Providers/MASIWC.m')
+        refresh=auth.split('- (void)withToken:',1)[1].split('- (void)signOut:',1)[0]
+        self.assertIn('if(!e&&bearer(j)&&!MAOAuthReplacementValid(',refresh)
+        self.assertLess(refresh.index('MAOAuthReplacementValid('),refresh.index('if(!e&&bearer(j)){'))
+        self.assertIn('fresh[@"refresh_token"]=replacement;',refresh)
+        self.assertNotIn('if(S(j[@"refresh_token"]).length)',refresh)
+        self.assertIn('valid replacement refresh token. Sign in again.',refresh)
     def test_isolated_installer(self):
         with (P/'Resources/Info.plist').open('rb') as f:i=plistlib.load(f)
         with (P/'entitlements.plist').open('rb') as f:e=plistlib.load(f)
