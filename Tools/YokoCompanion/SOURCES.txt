@@ -1,0 +1,6 @@
+Yoko SDK Companion host and build recipes: GPL-3.0-only. Source included in Sources/ in this IPA.
+Yoko Authors v1.4.0-stable: https://github.com/sqmrak/yoko/tree/v1.4.0-stable
+Upstream SDK: https://github.com/sqmrak/yoko/releases/download/v1.4.0-stable/Yoko-v1.4.0-stable-sdk.zip
+Archive SHA256: 593df8c02f5c64cc643ca6e90352a82a21d25091a2b981fcc71a8d70b28afaa0
+Rebuilding the Yoko engine: https://github.com/sqmrak/yoko/blob/v1.4.0-stable/docs/build.md
+Bundled SDK code is not modified; selected binary is thinned and ad-hoc signed for its architecture. Licensing notices and Chromium credits accompany the binary in Notices/. Source references identify upstream's patched engine source, manifests, third party licenses and build instructions. Complete corresponding source must be ensured before broader redistribution.

@@ -1,0 +1,58 @@
+{
+  "meow_manifest_commit": "b45e821a9e807abef6941fddb94f40f351390caa",
+  "clang11_toolchain": {
+    "os": "linux",
+    "arch": "x86_64",
+    "url": "https://github.com/L1ghtmann/llvm-project/releases/download/test-210562a/iOSToolchain-x86_64.tar.xz",
+    "sha256": "a72a7a577e2fbe2838b6b5e9c72034fa7d114af96f0e1d4b016f18730ce4056e"
+  },
+  "sdk_6_1": {
+    "version": "6.1",
+    "source": "EachAndOther/Legacy-iOS-SDKs",
+    "git": "https://github.com/EachAndOther/Legacy-iOS-SDKs",
+    "rev": "f188cd4e635c290c8a041ce857981c3d1baebdc9",
+    "path": "iPhoneOS6.1.sdk"
+  },
+  "sdk_7_1": {
+    "version": "7.1",
+    "source": "qianjigui/iOS-sdks",
+    "strip": 1,
+    "parts": [
+      {
+        "url": "https://github.com/qianjigui/iOS-sdks/raw/189a487850e3351cf624b5cef9c8317138c89b05/iPhoneOS7.1.sdk/iPhoneOS7.1.sdk.zip.001",
+        "sha256": "64067e5714044dfa043d809abc5c6fc010434f58bd4d40783b3320feeb157976"
+      },
+      {
+        "url": "https://github.com/qianjigui/iOS-sdks/raw/189a487850e3351cf624b5cef9c8317138c89b05/iPhoneOS7.1.sdk/iPhoneOS7.1.sdk.zip.002",
+        "sha256": "8609b48f6d06627c51e447c28b210adc7b8b7b16a7c3a22556b4b2f1e6cb8727"
+      },
+      {
+        "url": "https://github.com/qianjigui/iOS-sdks/raw/189a487850e3351cf624b5cef9c8317138c89b05/iPhoneOS7.1.sdk/iPhoneOS7.1.sdk.zip.003",
+        "sha256": "88a8ea2419e3d98e5674a97381154640b33afadeba164b59b21670b1e254f2eb"
+      },
+      {
+        "url": "https://github.com/qianjigui/iOS-sdks/raw/189a487850e3351cf624b5cef9c8317138c89b05/iPhoneOS7.1.sdk/iPhoneOS7.1.sdk.zip.004",
+        "sha256": "452dfcd3ef882079c5e2c4420196b74dbe101a0198487c9cdf78e1a8e5995223"
+      },
+      {
+        "url": "https://github.com/qianjigui/iOS-sdks/raw/189a487850e3351cf624b5cef9c8317138c89b05/iPhoneOS7.1.sdk/iPhoneOS7.1.sdk.zip.005",
+        "sha256": "6e4ae574565e664228329dd48d4da48100c69cecacfaa0e7e2e67a009c66864f"
+      }
+    ]
+  },
+  "base_mintai_commit": "c8bd7984662257933d83a9dfcea3c4950c1e787d",
+  "companion_version": "0.3",
+  "sdk_archive_sha256": "593df8c02f5c64cc643ca6e90352a82a21d25091a2b981fcc71a8d70b28afaa0",
+  "rebuild_command": "python3 build.py /path/to/fresh-output (with YC_TOOLS, YC_IOS6, YC_IOS7, YC_SDK_ZIP set)",
+  "previous_private_test_artifacts": {
+    "armv7": {
+      "sha256": "6019a2caccbf829ccb48df6067cc14925ee8df327969800d3326b71307f4b3a1",
+      "size_bytes": 72182754
+    },
+    "arm64": {
+      "sha256": "087a96b766aec7d6fddc8299caffe59fc42095d472922e2dd14e26cb964c695b",
+      "size_bytes": 69203643
+    }
+  },
+  "physical_device_test": false
+}

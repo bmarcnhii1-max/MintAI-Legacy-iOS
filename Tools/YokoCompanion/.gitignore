@@ -1,0 +1,9 @@
+/arch/
+/sdk/
+/dist/
+/out/
+__pycache__/
+*.ipa
+*.deb
+*.dylib
+*.zip
